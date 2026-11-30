@@ -1,171 +1,127 @@
-# L.M.F. — Light Mirror Flag（Godot 4 版）
+# L.M.F. — Light Mirror Flag (v2.2)
 
-本目录是 `源文件/` 中 Pygame 工程的 Godot 4 移植版。玩法、关卡数据、界面布局
-与操作方式保持一致，绘制逻辑改写为 Godot 节点与 `_draw()`，音频、输入、存档
-改用引擎 API。
+一束光、几面镜子、一个终点。把光引到星星上。
 
-- 引擎版本：Godot 4.3+，已在 **4.7.2 stable** 上完成导入、运行、冒烟测试与截图验证
-- 代码风格：PEP 8（4 空格缩进、每行 ≤ 79 字符、`snake_case` 命名、文档注释）
-- 许可：Mulan PSL v2，与源工程一致（见每个脚本文件头）
+![主菜单](docs/screenshots/menu.png)
 
-![开始界面](screenshots/01_aiming.png)
+本仓库是 v2.1 的双实现对等重写：
+
+- **Python + pygame 版**：保留原玩法，代码按 PEP 8 重写，可离线运行。
+- **Godot 4 版**：`project.godot` + `.tscn` 场景 + GDScript，和新版共享地图、音频与文案。
+- v2.1 的旧代码完整保存在 `legacy/v2.1/`，只作参考，不参与新构建。
+
+两份实现都由同一套规则驱动：直线前进、边界环绕、玻璃穿透、镜面反射、终点判定，
+并用 `(行, 列, 方向)` 状态去重来识别死循环。
+
+![游戏界面](docs/screenshots/game.png)
 
 ## 快速开始
 
-1. 打开 Godot 4，在项目管理器中点击「导入」，选择本目录的 `project.godot`。
-2. 按 `F5` 运行。
+### Python 版
 
-命令行运行：
+需要 Python 3.8+ 和 pygame：
 
-```bash
-godot --path godot
+```powershell
+pip install -r requirements.txt
+python main.py          # 主菜单
+python play.py          # 直接进入关卡
+python play.py --level 5
+python help.py          # 直接打开帮助
 ```
 
-窗口固定 800×500，使用 `canvas_items` 拉伸并保持宽高比；如需其他分辨率，
-修改 `project.godot` 中的 `display/window/size/viewport_*` 即可，HUD 会按字号
-自动排版。
+`setup/` 里带有 Python 3.8 / pygame 1.9.6 的离线安装材料；没有网络时可以按
+`setup/picture/` 中的截图安装。程序只使用 pygame 1.9.6 就存在的 API，因此
+pygame 2.x 也能运行。
 
-## 操作说明
+存档写入 `data/`（账号、最佳记录、日志、每关成绩）。设置写入
+`data/settings.json`。
+
+### Godot 版
+
+用 Godot 4.3+ 打开 `godot/project.godot`，按 F5 运行。本机使用 Godot 4.7.2
+完成导入、启动、截图和自动化冒烟测试。
+
+```powershell
+godot --headless --path godot --import   # first run only: import assets + class cache
+godot --headless --path godot --scene res://tests/smoke.tscn
+```
+
+> Opening `godot/project.godot` in the editor performs the same import
+> automatically. The first command is only needed for a fresh headless
+> checkout before running a scene directly.
+
+## 操作
 
 | 按键 | 作用 |
 | --- | --- |
-| 方向键 | 瞄准阶段设置光线方向，同时可平移相机 |
-| `W` `A` `S` `D` | 平移相机 |
-| `Tab` | 进入 / 退出放置模式 |
-| `1` / `2` / `3` / `4` | 选择 `/`、`\`、`X`、`+` |
-| `Q` | 循环切换道具 |
-| 鼠标左键 | 在放置模式中放置道具 |
-| `Delete` / `Backspace` | 移除光线所在格的道具 |
-| `R` | 重置关卡 |
-| `P` | 暂停 / 继续 |
-| `N` / `B` | 下一关 / 上一关 |
-| `Enter` | 通关后进入下一关 |
-| `Esc` | 退出游戏 |
-
-界面右上角的齿轮按钮可以打开设置面板，调整音乐音量或关闭面板。
+| 方向键 | 瞄准并发射；建造模式下移动光标 |
+| Tab | 打开 / 关闭建造模式 |
+| 1 / 2 / 3 / 4 | 选择 `/`、`\`、`X`、`+` |
+| 鼠标左键 | 放置；瞄准时朝点击方向发射 |
+| 鼠标右键 / Delete | 拆除已放置的镜子 |
+| Z / C | 撤销 / 清空放置 |
+| WASD | 移动相机 |
+| 鼠标滚轮 | 缩放 |
+| P / R / N / B | 暂停 / 重开 / 下一关 / 上一关 |
+| F11 | 全屏 |
+| Esc | 返回 / 关闭面板 |
 
 ## 目录结构
 
 ```text
-godot/
-├── project.godot              # 工程配置（800×500、gl_compatibility）
-├── icon.svg                   # 工程图标
-├── scenes/
-│   └── main.tscn              # 主场景（根节点挂 game.gd）
-├── scripts/
-│   ├── game.gd                # 主逻辑：关卡、光线、相机、输入、存档
-│   ├── game_settings.gd       # 屏幕尺寸、字号与配色
-│   ├── map_reader.gd          # 地图文件解析
-│   ├── audio_manager.gd       # 音乐、音效与程序化提示音
-│   ├── board/                 # 棋盘元素
-│   │   ├── board_background.gd
-│   │   ├── board_tile.gd
-│   │   ├── wall_tile.gd
-│   │   ├── mirror_tile.gd
-│   │   ├── double_mirror_tile.gd
-│   │   ├── goal_tile.gd
-│   │   ├── placeholder_tile.gd
-│   │   └── light_sprite.gd
-│   └── ui/                    # 界面
-│       ├── hud.gd
-│       ├── minimap.gd
-│       ├── settings_panel.gd
-│       └── settings_gear.gd
-├── assets/
-│   └── maps/part0/map0.txt    # 关卡数据（来自源文件/maps）
-├── tests/
-│   ├── smoke_test.gd          # 无头冒烟测试
-│   └── capture.gd             # 截图脚本
-├── tools/
-│   └── check_style.py         # PEP 8 风格检查
-└── screenshots/               # 界面截图（.gdignore，不参与导入）
+main.py, play.py, help.py   Python 启动器
+lmf/core/                   纯逻辑：地图、光路、账号、记录、设置、帮助标记
+lmf/ui/                     pygame 控件、主题、棋盘、帮助渲染
+lmf/scenes/                 Python 场景：菜单、游戏、帮助、关于、登录、设置
+lmf/audio.py, audio_process.py
+                            Python 音乐/音效：独立 OS 进程
+tests/                      81 个单元测试 + pygame stub 冒烟测试
+tools/                      PEP 8 检查、Godot 校验、关卡求解、LMF→BBCode
+godot/                      Godot 4 工程（project.godot、scenes、scripts）
+maps/Part0/map0.txt         两份实现共享的 9 关战役
+data/                       运行数据与帮助文档
+docs/screenshots/           实际运行截图（Godot 4.7.2）
+legacy/v2.1/                v2.1 原代码（只读参考）
+setup/                      随仓库附带的 Python/pygame 安装材料
+setup.cfg                   pycodestyle / flake8 / pytest 配置
+BUGFIXES.md                 v2.1 bug 清单与修复说明
 ```
 
-## Python → GDScript 对照
+## 音乐为什么是“多进程 / 独立线程”
 
-| 原文件 | 新文件 | 说明 |
-| --- | --- | --- |
-| `play.py` | `scripts/game.gd` | `LightPuzzleGame`（`class_name` 同名） |
-| `mods/settings.py` | `scripts/game_settings.gd` | 字号改为按视口高度推导 |
-| `mods/read_map.py` | `scripts/map_reader.gd` | 静态方法，坐标统一为 `Vector2i(col, row)` |
-| `mods/mysprite.py` | `scripts/board/*.gd` | 基类 `BoardTile` + 各元素子类 |
-| `mods/audio_manager.py` | `scripts/audio_manager.gd` | 去掉了 `multiprocessing`，改用 `AudioStreamPlayer` |
-| `mods/ui_components.py` | `scripts/ui/*.gd` | 按钮、滑条改用 Godot 控件 |
-| `mods/play_sound.py` | 未移植 | 原文件注释即说明为 legacy，`AudioManager` 已覆盖 |
-| `mods/global_settings.py` | 未移植 | 改写 `settings.py` 文本的配置工具，Godot 用项目设置代替 |
-| `maps/Part0/map0.txt` | `assets/maps/part0/map0.txt` | 内容原样复制 |
-| `play.spec`、`build/`、`dist/` | 不适用 | PyInstaller 打包改为 Godot 导出 |
+Python 版把 pygame.mixer 完全交给子进程：`lmf/audio_process.py` 负责加载音乐、
+循环、音量和音效，主进程只通过 `multiprocessing.Queue` 发送几个元组。这样
+主循环不会被音频设备阻塞，也不会出现 v2.1 中“父进程和音乐子进程各开一个
+mixer”的冲突。子进程使用 `spawn` 启动，兼容 Windows 和 PyInstaller。
 
-原 `play.py` 中的 `get_base_path()`、`get_exe_path()` 等 PyInstaller 路径处理
-在 Godot 中没有对应需求：只读资源使用 `res://`，可写存档使用 `user://`。
+Godot 版本的音频由 Godot 的 AudioServer 在独立音频线程中混音，主线程同样不会
+被阻塞；这是 Godot 的原生做法，比额外开 OS 进程更稳。详见 `godot/README.md`。
 
-## 移植时修正的问题
+## 质量检查
 
-以下问题在源工程中存在，移植时一并修正：
-
-1. `create_beep_sound()` 生成的波形是常量，实际几乎无声；现改为带淡入淡出包络
-   的正弦波。
-2. 界面提示写明 `N` / `B` 切换关卡，但原代码没有绑定按键；现已实现。
-3. 放置道具覆盖占位符 `+` 时，原实现只新建精灵而未移除旧精灵；现在先移除再生成。
-4. 设置面板打开时，游戏仍会响应方向键、`Tab` 等按键；现在面板打开时屏蔽游戏
-   输入（`Esc` 除外）。
-5. 背景音乐循环改用 `AudioStreamPlayer.finished` 信号重播，兼容 ogg / mp3 / wav，
-   不依赖各音频格式的 `loop` 属性。
-6. 通关时间保存路径由「exe 同目录」改为 `user://data/use_time/part0/`，符合
-   Godot 的可写目录约定。
-7. 小地图、HUD、暂停 / 通关提示的坐标改为相对窗口尺寸计算。
-
-## 代码风格约定（PEP 8）
-
-- 缩进使用 4 个空格，不使用制表符；单行不超过 79 个字符。
-- 命名：类 `PascalCase`，函数与变量 `snake_case`，常量 `UPPER_CASE`，
-  私有成员以 `_` 开头。
-- 每个脚本按「许可头 → 类文档 → `class_name` → `extends` → 常量 →
-  成员变量 → 生命周期回调 → 公有方法 → 私有方法」排序。
-- 类与方法使用 `##` 文档注释，行内说明使用 `#`；类内方法之间空一行。
-- 显式标注类型（返回值、参数、关键变量），避免隐式 Variant 传递。
-
-风格自检：
-
-```bash
-python tools/check_style.py .
+```powershell
+python -m unittest discover -s tests
+python tools/smoke_ui.py
+python tools/pep8_check.py .
+python tools/godot_check.py
 ```
 
-检查项：制表符、行宽、行尾空白、文件末尾换行、缩进倍数、括号配对。
+当前结果：
 
-> 说明：Godot 编辑器默认使用制表符缩进。为保持本工程的空格风格，可在
-> 「编辑器设置 → 文本编辑器 → 缩进」中把缩进类型改为 Spaces（宽度 4）。
+- 81 个 Python 单元测试通过。
+- 无头 pygame stub 冒烟测试通过（菜单、游戏、建造、暂停、帮助、关于、登录）。
+- `tools/pep8_check.py` 检查 47 个 Python 文件，0 问题。
+- Godot 工程通过导入、逐场景启动和 `res://tests/smoke.tscn` 集成测试，
+  9 关的官方解法全部在 Godot 的 `LevelParser`/`LightSim` 中复算通过。
 
-## 测试
+## 文档
 
-无头冒烟测试会加载主场景，验证全部关卡可载入、镜面反射规则、光线走到终点、
-放置 / 删除道具、方向键 / Tab / R 输入以及设置面板拦截输入：
+- `BUGFIXES.md`：v2.1 中发现并修复的 bug 清单。
+- `godot/README.md`：Godot 工程结构、自动加载、音频与测试说明。
+- `godot/assets/data/help.lmf`：两份实现共享的帮助源文件；Godot 用
+  `tools/lmf_to_bbcode.py` 生成的 `help.bbcode` 渲染。
 
-```bash
-godot --headless --path . --script res://tests/smoke_test.gd
-```
+## 许可
 
-输出 `SMOKE TEST PASSED` 并以 0 退出即通过。
-
-截图（需要渲染窗口，仅开发时使用，会把四种界面状态写入 `screenshots/`）：
-
-```bash
-godot --path . --script res://tests/capture.gd
-```
-
-## 素材说明
-
-- 所有格子、光线、箭头、小地图与齿轮图标均由代码绘制，不依赖图片文件，
-  因此可以脱离原始素材直接运行。
-- `assets/sounds/bgm.ogg` 为可选项：文件存在时启动即循环播放，不存在则静默，
-  不影响运行。音效由代码实时合成。
-
-## 界面截图
-
-| 瞄准阶段 | 放置模式 |
-| --- | --- |
-| ![瞄准](screenshots/01_aiming.png) | ![放置](screenshots/02_placement.png) |
-
-| 设置面板 | 通关 |
-| --- | --- |
-| ![设置](screenshots/03_settings.png) | ![通关](screenshots/04_win.png) |
+Copyright (c) 2026 BerryFox。L.M.F. 使用木兰宽松许可证第 2 版
+（Mulan PSL v2）发布，详见原仓库 `LICENSE` / `README.md`。

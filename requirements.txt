@@ -1,0 +1,5 @@
+# L.M.F. runtime requirements.
+# pygame 1.9.6 is what the bundled setup/ folder provides; newer
+# pygame 2.x releases also work because the code avoids pygame 2 only
+# APIs.
+pygame>=1.9.6
